@@ -1,5 +1,5 @@
 """Greenius render: python3 tools/render.py spec.json OUT_DIR
-spec.json = [{"name":"ig1_tema","format":"ig"|"li","eyebrow":"SEZONA GRIJANJA",
+spec.json = [{"name":"ig1_tema","format":"ig"|"li"|"story" (story 1080x1920, sigurne zone za IG sučelje),"eyebrow":"SEZONA GRIJANJA",
   "line1":"Doma je toplo.","line2":"Prije vas.","h1size":104,"sub":"...",
   "cards":[["Naslov","podnaslov","Vrijednost",true]], "button":"Izračunajte cijenu →",
   "note":"sitni tekst ispod kartica", "layout":"top"|"bottom"}]
@@ -25,7 +25,8 @@ h1 span{color:#5AA874}.sub{font-size:32px;line-height:1.45;color:rgba(243,239,23
 .grow{flex:1}"""
 e = html.escape
 def render(p, out):
-    w, h = (1080, 1350) if p.get("format", "ig") == "ig" else (1200, 1200)
+    fmt = p.get("format", "ig")
+    w, h = {"ig": (1080, 1350), "li": (1200, 1200), "story": (1080, 1920)}[fmt]
     cards = "".join(f"<div class='card'><div><b>{e(c[0])}</b><small>{e(c[1])}</small></div><div class='st{' g' if len(c)>3 and c[3] else ''}'>{e(c[2])}</div></div>" for c in p.get("cards", []))
     head = (f"<div class='eyebrow'><i></i>{e(p.get('eyebrow',''))}</div>" if p.get("eyebrow") else "") + \
            f"<h1 style='font-size:{p.get('h1size',104)}px'>{e(p['line1'])}<br><span>{e(p['line2'])}</span></h1>" + \
@@ -37,12 +38,13 @@ def render(p, out):
         body = f"<div class='grow'></div>{head}<div style='height:48px'></div>{tail}"
     else:
         body = f"<div style='height:90px'></div>{head}<div class='grow'></div>{tail}"
-    doc = f"<!DOCTYPE html><html><head><meta charset='utf-8'><style>{CSS % dict(w=w,h=h)}</style></head><body><div class='wrap'><div class='top'><img class='logo' src='{LOGO}'><div class='web'>greenius.hr</div></div>{body}</div></body></html>"
+    pad = "padding:260px 84px 380px 84px" if fmt == "story" else ""
+    doc = f"<!DOCTYPE html><html><head><meta charset='utf-8'><style>{CSS % dict(w=w,h=h)}</style></head><body><div class='wrap' style='{pad}'><div class='top'><img class='logo' src='{LOGO}'><div class='web'>greenius.hr</div></div>{body}</div></body></html>"
     hp = out / f"{p['name']}.html"; hp.write_text(doc, encoding="utf-8")
     subprocess.run(["google-chrome", "--headless=new", "--no-sandbox", "--disable-gpu", "--hide-scrollbars",
                     f"--window-size={w},{h}", f"--screenshot={out / (p['name'] + '.png')}", hp.as_uri()], check=True, capture_output=True)
     hp.unlink()
 if __name__ == "__main__":
-    out = pathlib.Path(sys.argv[2]); out.mkdir(parents=True, exist_ok=True)
+    out = pathlib.Path(sys.argv[2]).resolve(); out.mkdir(parents=True, exist_ok=True)
     for p in json.load(open(sys.argv[1], encoding="utf-8")):
         render(p, out); print("ok", p["name"])
